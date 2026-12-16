@@ -1,0 +1,126 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install required Android SDK, NDK, and CMake
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure API credentials, signing keystore, and app settings
+        env:
+          API_ID: ${{ secrets.API_ID }}
+          API_HASH: ${{ secrets.API_HASH }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          APP_PACKAGE: ${{ secrets.APP_PACKAGE }}
+        run: |
+          python3 - <<'PY'
+          import os, re, base64, pathlib
+
+          build_vars_path = pathlib.Path("TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
+          build_vars = build_vars_path.read_text(encoding="utf-8")
+
+          api_id = os.environ.get("API_ID", "").strip()
+          api_hash = os.environ.get("API_HASH", "").strip()
+          if api_id and api_hash:
+              build_vars = re.sub(r'public static int APP_ID = .*?;', f'public static int APP_ID = {api_id};', build_vars)
+              build_vars = re.sub(r'public static String APP_HASH = ".*?";', f'public static String APP_HASH = "{api_hash}";', build_vars)
+              build_vars = re.sub(r'public static boolean SUPPORTS_PASSKEYS = true;', 'public static boolean SUPPORTS_PASSKEYS = false;', build_vars)
+              build_vars = re.sub(r'public static boolean SUPPORTS_FPNV = true;', 'public static boolean SUPPORTS_FPNV = false;', build_vars)
+
+          # Disable Telegram's built-in self-updater so Obtainium manages updates cleanly.
+          build_vars = re.sub(r'public static boolean CHECK_UPDATES = true;', 'public static boolean CHECK_UPDATES = false;', build_vars)
+          build_vars_path.write_text(build_vars, encoding="utf-8")
+
+          props_path = pathlib.Path("gradle.properties")
+          props = props_path.read_text(encoding="utf-8")
+
+          keystore_b64 = os.environ.get("KEYSTORE_BASE64", "").strip()
+          if keystore_b64:
+              pathlib.Path("TMessagesProj/config/release.keystore").write_bytes(base64.b64decode(keystore_b64))
+
+          for key, env_name in [
+              ("RELEASE_STORE_PASSWORD", "KEYSTORE_PASSWORD"),
+              ("RELEASE_KEY_ALIAS", "KEY_ALIAS"),
+              ("RELEASE_KEY_PASSWORD", "KEY_PASSWORD"),
+              ("APP_PACKAGE", "APP_PACKAGE"),
+          ]:
+              val = os.environ.get(env_name, "").strip()
+              if val:
+                  props = re.sub(rf'^{key}=.*$', f'{key}={val}', props, flags=re.MULTILINE)
+
+          props_path.write_text(props, encoding="utf-8")
+          PY
+
+      - name: Build Standalone Universal APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon --stacktrace
+
+      - name: Prepare Release Artifact
+        id: meta
+        run: |
+          VERSION_NAME=$(grep '^APP_VERSION_NAME=' gradle.properties | cut -d'=' -f2 | tr -d '\r')
+          VERSION_CODE=$(grep '^APP_VERSION_CODE=' gradle.properties | cut -d'=' -f2 | tr -d '\r')
+          TAG="v${VERSION_NAME}-b${{ github.run_number }}"
+          APK_SRC="TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone/app.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            APK_SRC=$(find TMessagesProj_AppStandalone/build/outputs/apk -name "*.apk" | head -n 1)
+          fi
+          mkdir -p release-assets
+          APK_OUT="release-assets/TelegramMod-${VERSION_NAME}-b${{ github.run_number }}.apk"
+          cp "$APK_SRC" "$APK_OUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION_NAME ($VERSION_CODE)" >> "$GITHUB_OUTPUT"
+          echo "apk=$APK_OUT" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Telegram Mod ${{ steps.meta.outputs.version }}"
+          body: |
+            Automated standalone build from `${{ github.sha }}`.
+            - Custom chat wallpapers priority toggle (global + per chat)
+            - Message & keyword filter for users and bots
+          files: ${{ steps.meta.outputs.apk }}

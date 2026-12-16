@@ -328,6 +328,71 @@ public class SharedConfig {
     public static boolean debugViewMetrics;
     public static boolean photoHighQualityDefault;
     public static boolean photoLiveDefault;
+    public static boolean ignoreChatWallpapers = true;
+    private static final android.util.LongSparseArray<Integer> chatWallpaperOverrideModes = new android.util.LongSparseArray<>();
+
+    public static final int CHAT_WALLPAPER_POLICY_DEFAULT = 0;
+    public static final int CHAT_WALLPAPER_POLICY_USE_MINE = 1;
+    public static final int CHAT_WALLPAPER_POLICY_ALLOW_CHAT = 2;
+
+    public static void toggleIgnoreChatWallpapers() {
+        ignoreChatWallpapers = !ignoreChatWallpapers;
+        if (ApplicationLoader.applicationContext != null) {
+            ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("ignoreChatWallpapers", ignoreChatWallpapers)
+                    .apply();
+        }
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.chatWallpaperPolicyChanged, 0L);
+    }
+
+    public static int getChatWallpaperOverrideMode(long dialogId) {
+        if (dialogId == 0) {
+            return CHAT_WALLPAPER_POLICY_DEFAULT;
+        }
+        synchronized (sync) {
+            int index = chatWallpaperOverrideModes.indexOfKey(dialogId);
+            if (index >= 0) {
+                return chatWallpaperOverrideModes.valueAt(index);
+            }
+            int mode = CHAT_WALLPAPER_POLICY_DEFAULT;
+            if (ApplicationLoader.applicationContext != null) {
+                mode = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
+                        .getInt("chatWallpaperMode_" + dialogId, CHAT_WALLPAPER_POLICY_DEFAULT);
+            }
+            chatWallpaperOverrideModes.put(dialogId, mode);
+            return mode;
+        }
+    }
+
+    public static void setChatWallpaperOverrideMode(long dialogId, int mode) {
+        if (dialogId == 0) {
+            return;
+        }
+        synchronized (sync) {
+            chatWallpaperOverrideModes.put(dialogId, mode);
+            if (ApplicationLoader.applicationContext != null) {
+                SharedPreferences.Editor editor = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE).edit();
+                if (mode == CHAT_WALLPAPER_POLICY_DEFAULT) {
+                    editor.remove("chatWallpaperMode_" + dialogId);
+                } else {
+                    editor.putInt("chatWallpaperMode_" + dialogId, mode);
+                }
+                editor.apply();
+            }
+        }
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.chatWallpaperPolicyChanged, dialogId);
+    }
+
+    public static boolean shouldIgnoreChatWallpaper(long dialogId) {
+        int mode = getChatWallpaperOverrideMode(dialogId);
+        if (mode == CHAT_WALLPAPER_POLICY_USE_MINE) {
+            return true;
+        } else if (mode == CHAT_WALLPAPER_POLICY_ALLOW_CHAT) {
+            return false;
+        }
+        return ignoreChatWallpapers;
+    }
 
     public static TLRPC.TL_help_appUpdate pendingAppUpdate;
     public static int pendingAppUpdateBuildVersion;
@@ -682,6 +747,7 @@ public class SharedConfig {
             debugViewMetrics = preferences.getBoolean("debugViewMetrics", false);
             photoHighQualityDefault = preferences.getBoolean("photoHighQualityDefault", false);
             photoLiveDefault = preferences.getBoolean("photoLiveDefault", false);
+            ignoreChatWallpapers = preferences.getBoolean("ignoreChatWallpapers", true);
 
             loadDebugConfig(preferences);
 

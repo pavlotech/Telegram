@@ -29,6 +29,7 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
@@ -81,6 +82,12 @@ public class DialogOrContactPickerActivity extends BaseFragment {
     };
 
     private boolean swipeBackEnabled = true;
+    private Utilities.Callback<TLRPC.User> onUserSelected;
+
+    public DialogOrContactPickerActivity setOnUserSelected(Utilities.Callback<TLRPC.User> callback) {
+        this.onUserSelected = callback;
+        return this;
+    }
 
     public DialogOrContactPickerActivity() {
         super();
@@ -625,6 +632,11 @@ public class DialogOrContactPickerActivity extends BaseFragment {
 
     private void showBlockAlert(TLRPC.User user) {
         if (user == null) {
+            return;
+        }
+        if (onUserSelected != null) {
+            finishFragment();
+            onUserSelected.run(user);
             return;
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());

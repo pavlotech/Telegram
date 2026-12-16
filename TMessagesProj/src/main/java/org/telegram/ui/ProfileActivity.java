@@ -156,6 +156,7 @@ import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
+import org.telegram.messenger.MessageFilterController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
@@ -621,6 +622,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
+    private final static int message_filter = 49;
 
     private Rect rect = new Rect();
 
@@ -2996,6 +2998,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     finishFragment();
                 } else if (id == block_contact) {
                     onBlockContactClicked(false);
+                } else if (id == message_filter) {
+                    long targetPeerId = userId != 0 ? userId : -chatId;
+                    if (targetPeerId != 0) {
+                        MessageFilterController.getInstance(currentAccount).showEditRuleDialog(
+                                ProfileActivity.this,
+                                targetPeerId,
+                                resourcesProvider,
+                                () -> createActionBarMenu(false)
+                        );
+                    }
                 } else if (id == add_contact) {
                     TLRPC.User user = getMessagesController().getUser(userId);
                     Bundle args = new Bundle();
@@ -13245,6 +13257,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
         }
 
+        if (userId != 0 && !selfUser && getDialogId() != UserObject.VERIFY) {
+            boolean filtered = MessageFilterController.getInstance(currentAccount).hasRule(userId);
+            otherItem.addSubItem(message_filter, R.drawable.menu_tag_filter, LocaleController.getString(filtered ? R.string.MessageFilterMenuEdit : R.string.MessageFilterMenuHide));
+        } else if (chatId != 0) {
+            boolean filtered = MessageFilterController.getInstance(currentAccount).hasRule(-chatId);
+            otherItem.addSubItem(message_filter, R.drawable.menu_tag_filter, LocaleController.getString(filtered ? R.string.MessageFilterMenuEdit : R.string.MessageFilterMenuHide));
+        }
+
         if (imageUpdater != null) {
             otherItem.addSubItem(set_as_main, R.drawable.msg_openprofile, LocaleController.getString(R.string.SetAsMain));
             otherItem.addSubItem(gallery_menu_save, R.drawable.msg_gallery, LocaleController.getString(R.string.SaveToGallery));
@@ -15485,6 +15505,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     new SearchResult(108, getString(R.string.Passcode), getString(R.string.PrivacySettings), R.drawable.msg2_secret, () -> f.presentFragment(PasscodeActivity.determineOpenFragment())).withLink("tg://settings/privacy/passcode"),
                     SharedConfig.hasEmailLogin ? new SearchResult(125, getString(R.string.EmailLogin), "emailLoginRow", getString(R.string.PrivacySettings), R.drawable.msg2_secret, () -> f.presentFragment(new PrivacySettingsActivity())).withLink("tg://settings/privacy/login-email") : null,
                     new SearchResult(101, getString(R.string.BlockedUsers), getString(R.string.PrivacySettings), R.drawable.msg_secret, () -> f.presentFragment(new PrivacyUsersActivity().loadBlocked())).withLink("tg://settings/privacy/blocked"),
+                    new SearchResult(126, getString(R.string.MessageFilter), getString(R.string.PrivacySettings), R.drawable.menu_tag_filter, () -> f.presentFragment(new MessageFilterActivity())),
                     new SearchResult(110, getString(R.string.SessionsTitle), R.drawable.msg2_secret, () -> f.presentFragment(new SessionsActivity(0))).withLink("tg://settings/devices"),
                     new SearchResult(105, getString(R.string.PrivacyPhone), getString(R.string.PrivacySettings), R.drawable.msg_secret, () -> f.presentFragment(new PrivacyControlActivity(ContactsController.PRIVACY_RULES_TYPE_PHONE, true))).withLink("tg://settings/privacy/phone-number/"),
                     new SearchResult(102, getString(R.string.PrivacyLastSeen), getString(R.string.PrivacySettings), R.drawable.msg_secret, () -> f.presentFragment(new PrivacyControlActivity(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN, true))).withLink("tg://settings/privacy/last-seen"),

@@ -63,6 +63,7 @@ import androidx.core.math.MathUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.MessageFilterController;
 import org.telegram.messenger.ChatThemeController;
 import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.messenger.ContactsController;
@@ -1822,6 +1823,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         } else if (!useForceThreeLines && !SharedConfig.useThreeLinesLayout && currentDialogFolderId != 0) {
                             checkMessage = false;
                             messageString = formatArchivedDialogNames();
+                        } else if (MessageFilterController.getInstance(currentAccount).shouldHideMessage(message)) {
+                            messageString = "";
+                            currentMessagePaint = Theme.dialogs_messagePrintingPaint[paintIndex];
                         } else if (message.messageOwner instanceof TLRPC.TL_messageService && (!MessageObject.isTopicActionMessage(message) || message.messageOwner.action instanceof TLRPC.TL_messageActionTopicCreate)) {
                             if (message.messageOwner.action instanceof TLRPC.TL_messageActionPhoneCall) {
                                 final TLRPC.TL_messageActionPhoneCall actionPhoneCall = (TLRPC.TL_messageActionPhoneCall) message.messageOwner.action;

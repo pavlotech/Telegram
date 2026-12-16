@@ -157,6 +157,7 @@ import org.telegram.messenger.ChatMessageSharedResources;
 import org.telegram.messenger.ChatMessagesMetadataController;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ChatThemeController;
+import org.telegram.messenger.MessageFilterController;
 import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
@@ -473,6 +474,7 @@ public class ChatActivity extends BaseFragment implements
     private ActionBarMenuItem topicsPanelItem;
     private TopicsSidePanel topicsPanel;
     private ActionBarMenuItem.Item translateItem;
+    private ActionBarMenuItem.Item toggleWallpaperItem;
     private ActionBarMenuItem searchIconItem;
     private ActionBarMenu.LazyItem audioCallIconItem;
     private boolean searchItemVisible;
@@ -1732,6 +1734,7 @@ public class ChatActivity extends BaseFragment implements
 
     private final static int chat_menu_topic_create = 73;
     private final static int chat_menu_topics_panel = 75;
+    private final static int toggle_chat_wallpaper = 76;
 
     private final static int id_chat_compose_panel = 1000;
 
@@ -3026,9 +3029,11 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.botForumDraftUpdate)
             .add(NotificationCenter.botForumDraftDelete)
             .add(NotificationCenter.joinedGroup)
+            .add(NotificationCenter.messageFilterDidUpdate)
             .addGlobal(NotificationCenter.emojiLoaded)
             .addGlobal(NotificationCenter.invalidateMotionBackground)
             .addGlobal(NotificationCenter.didSetNewWallpapper)
+            .addGlobal(NotificationCenter.chatWallpaperPolicyChanged)
             .addGlobal(NotificationCenter.didApplyNewTheme)
             .addGlobal(NotificationCenter.goingToPreviewTheme);
 
@@ -4095,6 +4100,20 @@ public class ChatActivity extends BaseFragment implements
                     }
                 } else if (id == change_colors) {
                     showChatThemeBottomSheet();
+                } else if (id == toggle_chat_wallpaper) {
+                    boolean currentlyIgnoring = SharedConfig.shouldIgnoreChatWallpaper(dialog_id);
+                    SharedConfig.setChatWallpaperOverrideMode(dialog_id, currentlyIgnoring ? SharedConfig.CHAT_WALLPAPER_POLICY_ALLOW_CHAT : SharedConfig.CHAT_WALLPAPER_POLICY_USE_MINE);
+                    if (toggleWallpaperItem != null) {
+                        toggleWallpaperItem.setText(getToggleWallpaperMenuText());
+                    }
+                    if (BulletinFactory.canShowBulletin(ChatActivity.this)) {
+                        BulletinFactory.of(ChatActivity.this).createSimpleBulletin(
+                            R.raw.chats_infotip,
+                            SharedConfig.shouldIgnoreChatWallpaper(dialog_id)
+                                ? LocaleController.getString(R.string.ChatWallpaperUseMineEnabled)
+                                : LocaleController.getString(R.string.ChatWallpaperUseMineDisabled)
+                        ).show();
+                    }
                 } else if (id == topic_close) {
                     if (forumTopic == null)
                         return;
@@ -4512,6 +4531,9 @@ public class ChatActivity extends BaseFragment implements
             }
             if (themeDelegate.isThemeChangeAvailable(true)) {
                 headerItem.lazilyAddSubItem(change_colors, R.drawable.msg_background, LocaleController.getString(R.string.SetWallpapers));
+            }
+            if (currentEncryptedChat == null && (currentUser == null || !currentUser.self)) {
+                toggleWallpaperItem = headerItem.lazilyAddSubItem(toggle_chat_wallpaper, R.drawable.msg_background, getToggleWallpaperMenuText());
             }
             if (currentUser != null && currentUser.self && getDialogId() != UserObject.VERIFY) {
                 headerItem.lazilyAddSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
@@ -22431,6 +22453,9 @@ public class ChatActivity extends BaseFragment implements
             if (!chatWasReset && messageId != 0 && messageId == last_message_id) {
                 forwardEndReached[loadIndex] = true;
             }
+            if (MessageFilterController.getInstance(currentAccount).shouldHideMessage(obj)) {
+                continue;
+            }
 
             TLRPC.MessageAction action = obj.messageOwner.action;
             if (obj.type < 0 || loadIndex == 1 && action instanceof TLRPC.TL_messageActionChatMigrateTo) {
@@ -25362,6 +25387,16 @@ public class ChatActivity extends BaseFragment implements
                     flagSecure.invalidate();
                 }
             }
+        } else if (id == NotificationCenter.messageFilterDidUpdate) {
+            removeFilteredMessages();
+        } else if (id == NotificationCenter.chatWallpaperPolicyChanged) {
+            long targetDialogId = args != null && args.length > 0 && args[0] instanceof Long ? (Long) args[0] : 0L;
+            if (targetDialogId == 0L || targetDialogId == dialog_id) {
+                if (toggleWallpaperItem != null) {
+                    toggleWallpaperItem.setText(getToggleWallpaperMenuText());
+                }
+                applyChatWallpaperPolicy(true);
+            }
         } else if (id == NotificationCenter.didSetNewWallpapper) {
             if (fragmentView != null) {
                 updateBackground();
@@ -27014,6 +27049,9 @@ public class ChatActivity extends BaseFragment implements
                 if (obj.messageOwner instanceof TLRPC.TL_messageEmpty) {
                     continue;
                 }
+                if (MessageFilterController.getInstance(currentAccount).shouldHideMessage(obj)) {
+                    continue;
+                }
                 if (!isTopic && threadMessageObject != null && obj.isReply() && !(obj.messageOwner.action instanceof TLRPC.TL_messageActionPinMessage)) {
                     int mid = obj.getReplyAnyMsgId();
                     if (threadMessageObject.getId() == mid) {
@@ -27148,6 +27186,9 @@ public class ChatActivity extends BaseFragment implements
                     continue;
                 }
                 if (obj.messageOwner instanceof TLRPC.TL_messageEmpty) {
+                    continue;
+                }
+                if (MessageFilterController.getInstance(currentAccount).shouldHideMessage(obj)) {
                     continue;
                 }
                 if (threadMessageObject != null && threadMessageObject.messageOwner.replies != null && obj.isReply() && !(obj.messageOwner.action instanceof TLRPC.TL_messageActionPinMessage)) {
@@ -28290,7 +28331,7 @@ public class ChatActivity extends BaseFragment implements
                 if (chatMode == MODE_SAVED) {
                     messageObject.isSaved = true;
                 }
-                if (messageObject.type >= 0) {
+                if (messageObject.type >= 0 && !MessageFilterController.getInstance(currentAccount).shouldHideMessage(messageObject)) {
                     messageObject.reactionsChanged |= old.isBotPendingDraft && !messageObject.isBotPendingDraft;
                     messageObject.copyStableParams(old);
                     messages.set(index, messageObject);
@@ -44721,6 +44762,55 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private void removeFilteredMessages() {
+        if (messages == null || messages.isEmpty()) {
+            return;
+        }
+        MessageFilterController filter = MessageFilterController.getInstance(currentAccount);
+        ArrayList<Integer> toDelete = new ArrayList<>();
+        for (int i = 0; i < messages.size(); i++) {
+            MessageObject obj = messages.get(i);
+            if (filter.shouldHideMessage(obj)) {
+                toDelete.add(obj.getId());
+            }
+        }
+        if (!toDelete.isEmpty()) {
+            processDeletedMessages(toDelete, 0, false, false);
+        }
+    }
+
+    private String getToggleWallpaperMenuText() {
+        return SharedConfig.shouldIgnoreChatWallpaper(dialog_id)
+                ? LocaleController.getString(R.string.ChatWallpaperUseMineOn)
+                : LocaleController.getString(R.string.ChatWallpaperUseMineOff);
+    }
+
+    private void applyChatWallpaperPolicy(boolean animated) {
+        if (themeDelegate == null || parentThemeDelegate != null || currentEncryptedChat != null) {
+            return;
+        }
+        if (SharedConfig.shouldIgnoreChatWallpaper(dialog_id)) {
+            themeDelegate.setCurrentTheme(null, null, animated, null, true);
+            if (contentView != null) {
+                final Drawable drawable = isCompactMode() ? contentView.getCompactBackground() : Theme.getCachedWallpaper();
+                contentView.setBackgroundImage(drawable, !isCompactMode() && Theme.isWallpaperMotion());
+                contentView.invalidateBackground();
+            }
+            return;
+        }
+        ChatThemeController chatThemeController = ChatThemeController.getInstance(currentAccount);
+        TLRPC.WallPaper wallPaper = chatThemeController.getDialogWallpaper(dialog_id);
+        EmojiThemes dialogTheme = chatThemeController.getDialogTheme(dialog_id);
+        if (dialogTheme == null && userInfo != null && userInfo.theme != null) {
+            setChatThemeEmoticon(userInfo.theme);
+            if (wallPaper != null) {
+                themeDelegate.setCurrentTheme(themeDelegate.chatTheme, wallPaper, animated, null, true);
+            }
+        } else {
+            themeDelegate.setCurrentTheme(dialogTheme, wallPaper, animated, null, true);
+        }
+    }
+
     private void checkThemeEmoticonOrWallpaper() {
         getNotificationCenter().doOnIdle(() -> {
             setChatThemeEmoticon(userInfo != null ? userInfo.theme : null);
@@ -44737,6 +44827,11 @@ public class ChatActivity extends BaseFragment implements
         ThemeKey key = ThemeKey.of(theme);
         ChatThemeController chatThemeController = ChatThemeController.getInstance(currentAccount);
         chatThemeController.setDialogTheme(dialog_id, theme, false);
+
+        if (SharedConfig.shouldIgnoreChatWallpaper(dialog_id)) {
+            themeDelegate.setCurrentTheme(null, null, openAnimationStartTime != 0, null);
+            return;
+        }
 
         if (theme instanceof TLRPC.TL_chatThemeUniqueGift) {
             chatThemeController.putThemeIfNeeded(theme);
@@ -44851,7 +44946,7 @@ public class ChatActivity extends BaseFragment implements
         ThemeDelegate() {
             isDark = Theme.getActiveTheme().isDark();
             boolean setup = false;
-            if (isThemeChangeAvailable(false)) {
+            if (isThemeChangeAvailable(false) && !SharedConfig.shouldIgnoreChatWallpaper(dialog_id)) {
                 chatTheme = ChatThemeController.getInstance(currentAccount).getDialogTheme(dialog_id);
                 wallpaper = ChatThemeController.getInstance(currentAccount).getDialogWallpaper(dialog_id);
                 if (chatTheme != null || wallpaper != null) {

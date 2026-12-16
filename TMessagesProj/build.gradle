@@ -162,6 +162,11 @@ android {
 
         multiDexEnabled true
 
+        def customAppId = (getProps("API_ID") ?: "").toString().trim()
+        def customAppHash = (getProps("API_HASH") ?: "").toString().trim()
+        buildConfigField "int", "CUSTOM_APP_ID", customAppId.isEmpty() ? "0" : customAppId
+        buildConfigField "String", "CUSTOM_APP_HASH", "\"" + customAppHash + "\""
+
         externalNativeBuild {
             cmake {
                 version '3.22.1'

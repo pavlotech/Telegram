@@ -58,6 +58,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
@@ -75,6 +76,7 @@ import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.GraySectionCell;
 import org.telegram.ui.Cells.TextCell;
+import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.WallpaperCell;
 import org.telegram.ui.Components.ColorPicker;
@@ -100,6 +102,8 @@ public class WallpapersListActivity extends BaseFragment implements Notification
     private int totalWallpaperRows;
     private int resetRow;
     private int resetInfoRow;
+    private int ignoreChatWallpapersRow;
+    private int ignoreChatWallpapersInfoRow;
     private int galleryRow;
     private int galleryHintRow;
 
@@ -733,6 +737,11 @@ public class WallpapersListActivity extends BaseFragment implements Notification
                 WallpapersListActivity activity = new WallpapersListActivity(TYPE_COLOR);
                 activity.patterns = patterns;
                 presentFragment(activity);
+            } else if (position == ignoreChatWallpapersRow) {
+                SharedConfig.toggleIgnoreChatWallpapers();
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(SharedConfig.ignoreChatWallpapers);
+                }
             } else if (position == resetRow) {
                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                 builder.setTitle(LocaleController.getString(R.string.ResetChatBackgroundsAlertTitle));
@@ -1366,9 +1375,13 @@ public class WallpapersListActivity extends BaseFragment implements Notification
             wallPaperStartRow = -1;
         }
         if (currentType == TYPE_ALL) {
+            ignoreChatWallpapersRow = rowCount++;
+            ignoreChatWallpapersInfoRow = rowCount++;
             resetRow = rowCount++;
             resetInfoRow = rowCount++;
         } else {
+            ignoreChatWallpapersRow = -1;
+            ignoreChatWallpapersInfoRow = -1;
             resetRow = -1;
             resetInfoRow = -1;
         }
@@ -1791,7 +1804,8 @@ public class WallpapersListActivity extends BaseFragment implements Notification
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
-            return holder.getItemViewType() == 0;
+            int type = holder.getItemViewType();
+            return type == 0 || type == 4;
         }
 
         @Override
@@ -1805,6 +1819,10 @@ public class WallpapersListActivity extends BaseFragment implements Notification
             switch (viewType) {
                 case 0: {
                     view = new TextCell(mContext);
+                    break;
+                }
+                case 4: {
+                    view = new TextCheckCell(mContext);
                     break;
                 }
                 case 3: {
@@ -1848,10 +1866,17 @@ public class WallpapersListActivity extends BaseFragment implements Notification
                     }
                     break;
                 }
+                case 4: {
+                    TextCheckCell checkCell = (TextCheckCell) holder.itemView;
+                    checkCell.setTextAndCheck(LocaleController.getString(R.string.UseMyWallpaperEverywhere), SharedConfig.ignoreChatWallpapers, false);
+                    break;
+                }
                 case 3: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     if (position == resetInfoRow) {
                         cell.setText(LocaleController.getString(R.string.ResetChatBackgroundsInfo));
+                    } else if (position == ignoreChatWallpapersInfoRow) {
+                        cell.setText(LocaleController.getString(R.string.UseMyWallpaperEverywhereInfo));
                     } else if (position == galleryHintRow) {
                         cell.setText("Upload your own background for the channel.");
                     }
@@ -1930,7 +1955,9 @@ public class WallpapersListActivity extends BaseFragment implements Notification
         public int getItemViewType(int position) {
             if (position == uploadImageRow || position == galleryRow || position == setColorRow || position == resetRow) {
                 return 0;
-            } else if (position == resetInfoRow || position == galleryHintRow) {
+            } else if (position == ignoreChatWallpapersRow) {
+                return 4;
+            } else if (position == resetInfoRow || position == ignoreChatWallpapersInfoRow || position == galleryHintRow) {
                 return 3;
             } else {
                 return 2;

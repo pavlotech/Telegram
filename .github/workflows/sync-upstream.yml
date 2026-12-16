@@ -1,0 +1,53 @@
+name: Sync Upstream Telegram
+
+on:
+  schedule:
+    # Check daily at 04:00 UTC for new commits in TelegramMessenger/Telegram-Android
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.merge.outputs.updated }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch upstream and merge if new commits exist
+        id: merge
+        run: |
+          git remote add upstream https://github.com/TelegramMessenger/Telegram-Android.git || git remote set-url upstream https://github.com/TelegramMessenger/Telegram-Android.git
+          git fetch upstream master
+
+          NEW_COMMITS=$(git rev-list --count HEAD..upstream/master)
+          echo "New upstream commits: $NEW_COMMITS"
+          if [ "$NEW_COMMITS" -eq 0 ]; then
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if ! git merge upstream/master --no-edit; then
+            echo "::error::Merge conflict while syncing TelegramMessenger/Telegram-Android. Resolve manually on your machine and push."
+            git merge --abort || true
+            exit 1
+          fi
+
+          git push origin HEAD:master
+          echo "updated=true" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: sync
+    if: needs.sync.outputs.updated == 'true'
+    uses: ./.github/workflows/build.yml
+    secrets: inherit

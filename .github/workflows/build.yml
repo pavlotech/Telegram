@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -107,9 +111,18 @@ jobs:
                   props = re.sub(rf'^{key}=.*$', f'{key}={val}', props, flags=re.MULTILINE)
 
           props_path.write_text(props, encoding="utf-8")
+
+          # Build only arm64-v8a for modern Android devices (much smaller APK and ~3-4x faster CI build)
+          standalone_gradle = pathlib.Path("TMessagesProj_AppStandalone/build.gradle")
+          gradle_text = standalone_gradle.read_text(encoding="utf-8")
+          gradle_text = gradle_text.replace(
+              'abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"',
+              'abiFilters "arm64-v8a"'
+          )
+          standalone_gradle.write_text(gradle_text, encoding="utf-8")
           PY
 
-      - name: Build Standalone Universal APK
+      - name: Build Standalone arm64-v8a APK
         run: |
           chmod +x gradlew
           ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon --stacktrace
@@ -125,7 +138,7 @@ jobs:
             APK_SRC=$(find TMessagesProj_AppStandalone/build/outputs/apk -name "*.apk" | head -n 1)
           fi
           mkdir -p release-assets
-          APK_OUT="release-assets/TelegramMod-${VERSION_NAME}-b${{ github.run_number }}.apk"
+          APK_OUT="release-assets/TelegramMod-${VERSION_NAME}-arm64-b${{ github.run_number }}.apk"
           cp "$APK_SRC" "$APK_OUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION_NAME ($VERSION_CODE)" >> "$GITHUB_OUTPUT"

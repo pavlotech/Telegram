@@ -293,4 +293,11 @@
     <string name="MessageFilterKeywordsSubtitle">Ключевые слова: %1$s</string>
     <string name="MessageFilterClearAll">Очистить все правила</string>
     <string name="MessageFilterClearAllAlert">Вы уверены, что хотите удалить все правила фильтрации сообщений?</string>
+    <string name="MessageFilterShowMentions">Показывать упоминания</string>
+    <string name="MessageFilterShowMentionsInfo">Если скрытый пользователь или бот упоминает вас или отвечает на ваше сообщение, оно будет показано.</string>
+    <string name="MessageFilterKeywordInputHint">Добавить слово или фразу</string>
+    <string name="MessageFilterAddKeywordButton">Добавить</string>
+    <string name="MessageFilterKeywordsListEmpty">Список ключевых слов пуст</string>
+    <string name="MessageFilterKeywordsTitle">Ключевые слова (%1$d)</string>
+    <string name="BypassNoForwards">Сохранять защищённый контент</string>
 </resources>

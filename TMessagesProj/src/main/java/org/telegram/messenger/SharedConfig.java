@@ -329,6 +329,7 @@ public class SharedConfig {
     public static boolean photoHighQualityDefault;
     public static boolean photoLiveDefault;
     public static boolean ignoreChatWallpapers = true;
+    public static boolean bypassNoForwards = true;
     private static final android.util.LongSparseArray<Integer> chatWallpaperOverrideModes = new android.util.LongSparseArray<>();
 
     public static final int CHAT_WALLPAPER_POLICY_DEFAULT = 0;
@@ -344,6 +345,16 @@ public class SharedConfig {
                     .apply();
         }
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.chatWallpaperPolicyChanged, 0L);
+    }
+
+    public static void toggleBypassNoForwards() {
+        bypassNoForwards = !bypassNoForwards;
+        if (ApplicationLoader.applicationContext != null) {
+            ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("bypassNoForwards", bypassNoForwards)
+                    .apply();
+        }
     }
 
     public static int getChatWallpaperOverrideMode(long dialogId) {
@@ -748,6 +759,7 @@ public class SharedConfig {
             photoHighQualityDefault = preferences.getBoolean("photoHighQualityDefault", false);
             photoLiveDefault = preferences.getBoolean("photoLiveDefault", false);
             ignoreChatWallpapers = preferences.getBoolean("ignoreChatWallpapers", true);
+            bypassNoForwards = preferences.getBoolean("bypassNoForwards", true);
 
             loadDebugConfig(preferences);
 

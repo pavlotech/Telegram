@@ -911,6 +911,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
         currentDialogId = dialog_id;
         lastDialogChangedTime = System.currentTimeMillis();
+        if (messageObject != null && MessageFilterController.getInstance(currentAccount).shouldHideMessage(messageObject)) {
+            MessageObject fallback = MessageFilterController.getInstance(currentAccount).resolveDialogDisplayMessage(dialog_id, messageObject);
+            if (fallback != null) {
+                messageObject = fallback;
+                if (fallback.messageOwner != null && fallback.messageOwner.date != 0) {
+                    date = fallback.messageOwner.date;
+                }
+            }
+        }
         message = messageObject;
         useMeForMyMessages = useMe;
         isDialogCell = false;
@@ -935,6 +944,16 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
         currentDialogId = dialog_id;
         lastDialogChangedTime = System.currentTimeMillis();
+        if (messageObject != null && MessageFilterController.getInstance(currentAccount).shouldHideMessage(messageObject)) {
+            MessageObject fallback = MessageFilterController.getInstance(currentAccount).resolveDialogDisplayMessage(dialog_id, messageObject);
+            if (fallback != null) {
+                messageObject = fallback;
+                groupMessageObject = null;
+                if (fallback.messageOwner != null && fallback.messageOwner.date != 0) {
+                    date = fallback.messageOwner.date;
+                }
+            }
+        }
         message = messageObject;
         useMeForMyMessages = useMe;
         isDialogCell = false;
@@ -3348,6 +3367,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         clearingDialog = MessagesController.getInstance(currentAccount).isClearingDialog(dialog.id);
                         groupMessages = MessagesController.getInstance(currentAccount).dialogMessage.get(dialog.id);
                         message = groupMessages != null && groupMessages.size() > 0 ? groupMessages.get(0) : null;
+                        boolean replacedByFallback = false;
+                        if (message != null && MessageFilterController.getInstance(currentAccount).shouldHideMessage(message)) {
+                            MessageObject fallback = MessageFilterController.getInstance(currentAccount).resolveDialogDisplayMessage(dialog.id, message);
+                            if (fallback != null) {
+                                message = fallback;
+                                groupMessages = null;
+                                replacedByFallback = true;
+                            }
+                        }
                         lastUnreadState = message != null && message.isUnread();
                         TLRPC.Chat localChat = MessagesController.getInstance(currentAccount).getChat(-dialog.id);
                         boolean isForumCell = localChat != null && localChat.forum && !isTopic;
@@ -3381,7 +3409,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         }
                         markUnread = dialog.unread_mark;
                         currentEditDate = message != null ? message.messageOwner.edit_date : 0;
-                        lastMessageDate = dialog.last_message_date;
+                        lastMessageDate = replacedByFallback && message != null && message.messageOwner != null && message.messageOwner.date != 0
+                                ? message.messageOwner.date
+                                : dialog.last_message_date;
                         if (dialogsType == 7 || dialogsType == 8) {
                             MessagesController.DialogFilter filter = MessagesController.getInstance(currentAccount).selectedDialogFilter[dialogsType == 8 ? 1 : 0];
                             drawPin = filter != null && filter.pinnedDialogs.indexOfKey(dialog.id) >= 0;

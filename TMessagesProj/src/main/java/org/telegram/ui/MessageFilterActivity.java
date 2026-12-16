@@ -52,6 +52,8 @@ public class MessageFilterActivity extends BaseFragment implements NotificationC
     private int globalKeywordsRow;
     private int globalBotsOnlyRow;
     private int globalInfoRow;
+    private int showMentionsRow;
+    private int showMentionsInfoRow;
     private int usersHeaderRow;
     private int usersStartRow;
     private int usersEndRow;
@@ -129,6 +131,12 @@ public class MessageFilterActivity extends BaseFragment implements NotificationC
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(next);
                 }
+            } else if (position == showMentionsRow) {
+                boolean next = !controller.isShowMentionsFromFiltered();
+                controller.setShowMentionsFromFiltered(next);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(next);
+                }
             } else if (position >= usersStartRow && position < usersEndRow) {
                 MessageFilterController.FilterRule rule = rules.get(position - usersStartRow);
                 controller.showEditRuleDialog(this, rule.peerId, getResourceProvider(), this::updateRows);
@@ -203,6 +211,8 @@ public class MessageFilterActivity extends BaseFragment implements NotificationC
         globalKeywordsRow = rowCount++;
         globalBotsOnlyRow = rowCount++;
         globalInfoRow = rowCount++;
+        showMentionsRow = rowCount++;
+        showMentionsInfoRow = rowCount++;
 
         if (!rules.isEmpty()) {
             usersHeaderRow = rowCount++;
@@ -357,6 +367,9 @@ public class MessageFilterActivity extends BaseFragment implements NotificationC
                     if (position == globalInfoRow) {
                         privacyCell.setFixedSize(0);
                         privacyCell.setText(LocaleController.getString(R.string.MessageFilterGlobalBotsOnlyInfo));
+                    } else if (position == showMentionsInfoRow) {
+                        privacyCell.setFixedSize(0);
+                        privacyCell.setText(LocaleController.getString(R.string.MessageFilterShowMentionsInfo));
                     } else if (position == usersInfoRow) {
                         privacyCell.setFixedSize(0);
                         privacyCell.setText(LocaleController.getString(rules.isEmpty() ? R.string.MessageFilterNone : R.string.MessageFilterUsersInfo));
@@ -390,7 +403,11 @@ public class MessageFilterActivity extends BaseFragment implements NotificationC
                 }
                 case 6: {
                     TextCheckCell checkCell = (TextCheckCell) holder.itemView;
-                    checkCell.setTextAndCheck(LocaleController.getString(R.string.MessageFilterGlobalBotsOnly), controller.isGlobalBotsOnly(), false);
+                    if (position == showMentionsRow) {
+                        checkCell.setTextAndCheck(LocaleController.getString(R.string.MessageFilterShowMentions), controller.isShowMentionsFromFiltered(), false);
+                    } else {
+                        checkCell.setTextAndCheck(LocaleController.getString(R.string.MessageFilterGlobalBotsOnly), controller.isGlobalBotsOnly(), false);
+                    }
                     break;
                 }
             }
@@ -402,9 +419,9 @@ public class MessageFilterActivity extends BaseFragment implements NotificationC
                 return 2;
             } else if (position == globalKeywordsRow) {
                 return 5;
-            } else if (position == globalBotsOnlyRow) {
+            } else if (position == globalBotsOnlyRow || position == showMentionsRow) {
                 return 6;
-            } else if (position == globalInfoRow || position == usersInfoRow) {
+            } else if (position == globalInfoRow || position == showMentionsInfoRow || position == usersInfoRow) {
                 return 1;
             } else if (position == usersHeaderRow) {
                 return 3;

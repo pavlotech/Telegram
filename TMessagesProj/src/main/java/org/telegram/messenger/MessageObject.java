@@ -11990,6 +11990,13 @@ public class MessageObject {
         return canEditMessageScheduleTime(currentAccount, messageOwner, chat);
     }
 
+    public static boolean isMessageNoForwards(MessageObject messageObject) {
+        if (SharedConfig.bypassNoForwards) {
+            return false;
+        }
+        return messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards;
+    }
+
     public boolean canForwardMessage() {
         if (isQuickReply()) return false;
         if (type == TYPE_GIFT_STARS || type == TYPE_GIFT_THEME_UPDATE || type == TYPE_SUGGEST_BIRTHDAY || type == TYPE_GIFT_OFFER || type == TYPE_SHARING_OFFER || type == TYPE_COMMUNITY_CHANGED) return false;

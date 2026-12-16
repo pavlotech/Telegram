@@ -12205,4 +12205,11 @@
     <string name="MessageFilterKeywordsSubtitle">Keywords: %1$s</string>
     <string name="MessageFilterClearAll">Clear All Rules</string>
     <string name="MessageFilterClearAllAlert">Are you sure you want to remove all message filter rules?</string>
+    <string name="MessageFilterShowMentions">Show Mentions &amp; Replies</string>
+    <string name="MessageFilterShowMentionsInfo">If a filtered user or bot mentions you or replies to your message, that message will still be shown.</string>
+    <string name="MessageFilterKeywordInputHint">Add word or phrase</string>
+    <string name="MessageFilterAddKeywordButton">Add</string>
+    <string name="MessageFilterKeywordsListEmpty">No keywords added yet</string>
+    <string name="MessageFilterKeywordsTitle">Keywords (%1$d)</string>
+    <string name="BypassNoForwards">Save Protected Content</string>
 </resources>

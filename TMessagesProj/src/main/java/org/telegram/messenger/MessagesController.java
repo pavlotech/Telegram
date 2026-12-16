@@ -4634,7 +4634,7 @@ public class MessagesController extends BaseController implements NotificationCe
         });
     }
 
-    public boolean isChatNoForwards(TLRPC.Chat chat) {
+    public boolean isChatNoForwardsRaw(TLRPC.Chat chat) {
         if (chat == null) {
             return false;
         }
@@ -4647,6 +4647,13 @@ public class MessagesController extends BaseController implements NotificationCe
         return chat.noforwards;
     }
 
+    public boolean isChatNoForwards(TLRPC.Chat chat) {
+        if (SharedConfig.bypassNoForwards) {
+            return false;
+        }
+        return isChatNoForwardsRaw(chat);
+    }
+
     public boolean isChatNoForwards(long chatId) {
         return isChatNoForwards(getChat(chatId));
     }
@@ -4655,16 +4662,27 @@ public class MessagesController extends BaseController implements NotificationCe
         return dialogId > 0 ? isUserNoForwards(dialogId) : isChatNoForwards(-dialogId);
     }
 
+    public boolean isPeerNoForwardsRaw(long dialogId) {
+        return dialogId > 0 ? isUserNoForwardsRaw(getUserFull(dialogId)) : isChatNoForwardsRaw(getChat(-dialogId));
+    }
+
     public boolean isUserNoForwards(long userId) {
         return isUserNoForwards(getUserFull(userId));
     }
 
-    public boolean isUserNoForwards(TLRPC.UserFull userFull) {
+    public boolean isUserNoForwardsRaw(TLRPC.UserFull userFull) {
         if (userFull == null) {
             return false;
         }
 
         return userFull.noforwards_peer_enabled || userFull.noforwards_my_enabled;
+    }
+
+    public boolean isUserNoForwards(TLRPC.UserFull userFull) {
+        if (SharedConfig.bypassNoForwards) {
+            return false;
+        }
+        return isUserNoForwardsRaw(userFull);
     }
 
     public TLRPC.User getUser(Long id) {

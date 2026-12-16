@@ -19,23 +19,19 @@ concurrency:
 
 jobs:
   build:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
 
     steps:
-      - name: Reset tracked files cleanly while keeping build and C++ caches
+      - name: Free disk space on runner
         run: |
-          if [ -d .git ]; then
-            rm -f TMessagesProj/config/release.keystore
-            git checkout -- . || true
-            git submodule foreach --recursive 'git checkout -- .' || true
-          fi
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android/sdk/ndk/* /usr/local/lib/android/sdk/system-images /usr/local/lib/android/sdk/emulator
+          df -h
 
       - name: Checkout repository with submodules
         uses: actions/checkout@v4
         with:
           submodules: recursive
           fetch-depth: 1
-          clean: false
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -146,12 +142,7 @@ jobs:
       - name: Build Standalone arm64-v8a APK
         run: |
           chmod +x gradlew
-          ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone \
-            --no-daemon \
-            --build-cache \
-            --max-workers=4 \
-            "-Dorg.gradle.jvmargs=-Xmx4500m -XX:MaxMetaspaceSize=768m" \
-            --stacktrace
+          ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon --stacktrace
 
       - name: Prepare Release Artifact
         id: meta

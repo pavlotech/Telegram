@@ -2,8 +2,8 @@ name: Sync Upstream Telegram
 
 on:
   schedule:
-    # Check every 10 minutes for new commits in TelegramMessenger/Telegram-Android
-    - cron: '*/10 * * * *'
+    # Check every 30 minutes for new commits in TelegramMessenger/Telegram-Android
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   sync:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     outputs:
       updated: ${{ steps.merge.outputs.updated }}
 

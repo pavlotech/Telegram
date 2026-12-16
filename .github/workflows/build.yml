@@ -17,6 +17,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android/sdk/ndk/* /usr/local/lib/android/sdk/system-images /usr/local/lib/android/sdk/emulator
+          df -h
+
       - name: Checkout repository with submodules
         uses: actions/checkout@v4
         with:
@@ -29,13 +34,24 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install required Android SDK, NDK, and CMake
+      - name: Install NASM, Android SDK 36, NDK 27.2.12479018, and CMake 3.22.1
         run: |
-          yes | sdkmanager --licenses > /dev/null
-          sdkmanager \
+          sudo apt-get update
+          sudo apt-get install -y nasm
+          ANDROID_SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$ANDROID_SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
+          if [ -z "$SDKMANAGER" ]; then
+            mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+            curl -fL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline-tools.zip
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-unpack
+            mv /tmp/cmdline-tools-unpack/cmdline-tools "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-unpack
+            SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses > /dev/null || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" \
             "platforms;android-36" \
             "build-tools;36.0.0" \
             "ndk;27.2.12479018" \
@@ -64,12 +80,12 @@ jobs:
           api_hash = os.environ.get("API_HASH", "").strip()
           if api_id and api_hash:
               build_vars = re.sub(r'public static int APP_ID = .*?;', f'public static int APP_ID = {api_id};', build_vars)
-              build_vars = re.sub(r'public static String APP_HASH = ".*?";', f'public static String APP_HASH = "{api_hash}";', build_vars)
-              build_vars = re.sub(r'public static boolean SUPPORTS_PASSKEYS = true;', 'public static boolean SUPPORTS_PASSKEYS = false;', build_vars)
-              build_vars = re.sub(r'public static boolean SUPPORTS_FPNV = true;', 'public static boolean SUPPORTS_FPNV = false;', build_vars)
+              build_vars = re.sub(r'public static String APP_HASH = .*?;', f'public static String APP_HASH = "{api_hash}";', build_vars)
+              build_vars = re.sub(r'public static boolean SUPPORTS_PASSKEYS = .*?;', 'public static boolean SUPPORTS_PASSKEYS = false;', build_vars)
+              build_vars = re.sub(r'public static boolean SUPPORTS_FPNV = .*?;', 'public static boolean SUPPORTS_FPNV = false;', build_vars)
 
           # Disable Telegram's built-in self-updater so Obtainium manages updates cleanly.
-          build_vars = re.sub(r'public static boolean CHECK_UPDATES = true;', 'public static boolean CHECK_UPDATES = false;', build_vars)
+          build_vars = re.sub(r'public static boolean CHECK_UPDATES = .*?;', 'public static boolean CHECK_UPDATES = false;', build_vars)
           build_vars_path.write_text(build_vars, encoding="utf-8")
 
           props_path = pathlib.Path("gradle.properties")
